@@ -1,0 +1,14 @@
+# k8s/06-service-postgres.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: tp-revision
+spec:
+  type: ClusterIP                 # jamais NodePort pour une base de données
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

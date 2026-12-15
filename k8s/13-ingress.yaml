@@ -1,0 +1,32 @@
+# k8s/13-ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: artik8s
+  namespace: tp-revision
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "2m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: artik8s.efi.local
+      http:
+        paths:
+          - path: /api/write
+            pathType: Prefix
+            backend:
+              service:
+                name: backend-write
+                port: { number: 80 }
+          - path: /api/read
+            pathType: Prefix
+            backend:
+              service:
+                name: backend-read
+                port: { number: 80 }
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port: { number: 80 }

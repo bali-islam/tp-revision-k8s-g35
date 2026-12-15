@@ -1,0 +1,38 @@
+# argocd/01-application-yaml.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: artik8s-yaml
+  namespace: argocd                # l'Application vit TOUJOURS dans le namespace d'ArgoCD
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io   # supprime les ressources avec l'Application
+spec:
+  project: formation
+  source:
+    repoURL: https://github.com/bali-islam/tp-revision-k8s-g35.git
+    targetRevision: main           # branche, tag ou SHA
+    path: k8s                      # dossier contenant les manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tp-revision
+  syncPolicy:
+    automated:
+      prune: true                  # supprime du cluster ce qui est retiré de Git
+      selfHeal: true               # annule toute modification manuelle dans le cluster
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }
+  # Le HPA fait varier spec.replicas : sans cette exception, ArgoCD verrait
+  # une dérive permanente et ramènerait les réplicas à la valeur de Git
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: backend-read
+      jsonPointers:
+        - /spec/replicas

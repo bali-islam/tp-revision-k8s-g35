@@ -1,0 +1,26 @@
+# argocd/00-project.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: formation
+  namespace: argocd
+spec:
+  description: Applications de formation EFIlearn
+  # Seuls ces dépôts peuvent être sources
+  sourceRepos:
+    - https://github.com/bali-islam/tp-revision-k8s-g35.git
+  # Seules ces destinations sont autorisées
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: tp-revision
+    - server: https://kubernetes.default.svc
+      namespace: tp-revision-helm
+  # Le PV est une ressource CLUSTER : sans cette autorisation, la sync échoue
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: ""
+      kind: PersistentVolume
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"

@@ -1,0 +1,11 @@
+apiVersion: v2
+name: tp-revision
+description: Application ArtiK8s — TP de révision Kubernetes
+type: application
+# version : version DU CHART, à incrémenter à chaque modification des templates
+version: 1.0.0
+# appVersion : version de l'APPLICATION packagée, sert de tag d'image par défaut
+appVersion: "1.0.0"
+keywords: [kubernetes, formation, efilearn, helm]
+maintainers:
+  - name: EFIlearn

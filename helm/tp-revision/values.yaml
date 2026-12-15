@@ -1,0 +1,65 @@
+# -- Images
+image:
+  registry: islambali
+  tag: ""                     # vide => appVersion du Chart
+  pullPolicy: IfNotPresent
+
+# -- Configuration non sensible (devient la ConfigMap)
+config:
+  appEnv: tp
+  pageSize: "20"
+
+# -- PostgreSQL
+postgres:
+  enabled: true
+  image: postgres:16-alpine
+  database: artik8s
+  username: artik8s
+  password: ""
+  existingSecret: postgres-credentials          # si renseigné, le chart NE crée PAS le Secret
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClass: ""          # vide = classe par défaut du cluster
+    createPV: false           # true = crée un PV hostPath (labs mono-nœud)
+    hostPath: /mnt/data/postgres-tp
+
+frontend:
+  replicaCount: 2
+  port: 8080
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits:   { cpu: 100m, memory: 128Mi }
+
+backendWrite:
+  replicaCount: 2
+  port: 8000
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits:   { cpu: 300m, memory: 256Mi }
+
+backendRead:
+  replicaCount: 2
+  port: 8000
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits:   { cpu: 300m, memory: 256Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 60
+    targetMemoryUtilizationPercentage: 80
+
+ingress:
+  enabled: true
+  className: nginx
+  host: artik8s.efi.local
+  tls:
+    enabled: false
+    secretName: artik8s-tls
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "2m"

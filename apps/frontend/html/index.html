@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ArtiK8s — TP révision Kubernetes</title>
+  <style>
+    :root { --bg:#0f1117; --card:#171a24; --border:#262b39; --txt:#e6e8f0; --muted:#8b93a7; --accent:#6366f1; --ok:#10b981; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--txt); line-height:1.6; padding:32px 20px; }
+    .wrap { max-width:880px; margin:0 auto; }
+    h1 { font-size:1.7rem; margin-bottom:4px; }
+    .sub { color:var(--muted); font-size:.9rem; margin-bottom:24px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:18px; }
+    h2 { font-size:1.05rem; margin-bottom:14px; }
+    label { display:block; font-size:.8rem; color:var(--muted); margin:10px 0 4px; }
+    input, textarea { width:100%; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:#0f1219; color:var(--txt); font:inherit; }
+    textarea { min-height:70px; resize:vertical; }
+    button { margin-top:14px; padding:9px 18px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+    button:hover { filter:brightness(1.1); }
+    button.ghost { background:transparent; border:1px solid var(--border); color:var(--muted); }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .art { border-top:1px solid var(--border); padding:12px 0; }
+    .art:first-of-type { border-top:0; }
+    .art h3 { font-size:.98rem; }
+    .meta { color:var(--muted); font-size:.76rem; margin-top:3px; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:.72rem; font-family:ui-monospace,monospace; background:rgba(99,102,241,.16); color:#a5b4fc; }
+    .msg { margin-top:12px; font-size:.85rem; }
+    .msg.ok { color:var(--ok); } .msg.err { color:#f87171; }
+    footer { color:var(--muted); font-size:.78rem; text-align:center; margin-top:24px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📰 ArtiK8s</h1>
+  <p class="sub">TP de révision Kubernetes — frontend statique, deux backends, une base PostgreSQL.</p>
+
+  <div class="card">
+    <h2>✍️ Publier un article <span class="badge" id="b-write">backend-write</span></h2>
+    <label for="titre">Titre</label>
+    <input id="titre" placeholder="Les objets Kubernetes de base">
+    <label for="auteur">Auteur</label>
+    <input id="auteur" placeholder="Houssem">
+    <label for="contenu">Contenu</label>
+    <textarea id="contenu" placeholder="Un Deployment gère des ReplicaSets, qui gèrent des Pods…"></textarea>
+    <button onclick="publier()">Publier</button>
+    <div class="msg" id="msg-write"></div>
+  </div>
+
+  <div class="card">
+    <h2>📖 Articles <span class="badge" id="b-read">backend-read</span></h2>
+    <div class="row">
+      <button class="ghost" onclick="charger()">Rafraîchir</button>
+      <button class="ghost" onclick="charge()">Générer de la charge (HPA)</button>
+      <span class="meta" id="pod-read"></span>
+    </div>
+    <div id="liste" style="margin-top:14px"><p class="meta">Chargement…</p></div>
+  </div>
+
+  <footer>Servi par <span id="pod-front"></span> — EFIlearn</footer>
+</div>
+
+<script>
+// Les deux backends sont joints par des chemins de même origine :
+// c'est l'Ingress qui route /api/write vers backend-write et /api/read vers backend-read.
+const API_WRITE = '/api/write';
+const API_READ  = '/api/read';
+
+function afficher(id, texte, ok) {
+  const el = document.getElementById(id);
+  el.textContent = texte;
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+
+async function publier() {
+  const body = {
+    titre: document.getElementById('titre').value.trim(),
+    contenu: document.getElementById('contenu').value.trim(),
+    auteur: document.getElementById('auteur').value.trim() || 'anonyme',
+  };
+  if (body.titre.length < 3 || !body.contenu) {
+    return afficher('msg-write', 'Titre (3 caractères minimum) et contenu sont obligatoires.', false);
+  }
+  try {
+    const r = await fetch(API_WRITE + '/articles', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || r.status);
+    afficher('msg-write', 'Article #' + data.id + ' publié.', true);
+    document.getElementById('titre').value = '';
+    document.getElementById('contenu').value = '';
+    charger();
+  } catch (e) {
+    afficher('msg-write', 'Échec : ' + e.message, false);
+  }
+}
+
+async function charger() {
+  const cible = document.getElementById('liste');
+  try {
+    const r = await fetch(API_READ + '/articles');
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || r.status);
+    document.getElementById('pod-read').textContent = 'pod : ' + data.pod;
+    cible.innerHTML = data.articles.length
+      ? data.articles.map(a => `<div class="art">
+            <h3>${escapeHtml(a.titre)}</h3>
+            <p>${escapeHtml(a.contenu)}</p>
+            <p class="meta">#${a.id} — ${escapeHtml(a.auteur)} — ${new Date(a.cree_le).toLocaleString('fr-FR')}</p>
+          </div>`).join('')
+      : '<p class="meta">Aucun article pour l\'instant.</p>';
+  } catch (e) {
+    cible.innerHTML = '<p class="msg err">Lecture impossible : ' + escapeHtml(e.message) + '</p>';
+  }
+}
+
+async function charge() {
+  // 40 requêtes CPU-intensives : de quoi faire réagir le HPA sur backend-read
+  const pods = new Set();
+  await Promise.all(Array.from({ length: 40 }, () =>
+    fetch(API_READ + '/load?ms=1500').then(r => r.json()).then(d => pods.add(d.pod)).catch(() => {})
+  ));
+  document.getElementById('pod-read').textContent = 'pods sollicités : ' + [...pods].join(', ');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+document.getElementById('pod-front').textContent = location.host;
+charger();
+</script>
+</body>
+</html>

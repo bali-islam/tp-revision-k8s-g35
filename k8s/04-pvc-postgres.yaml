@@ -1,0 +1,13 @@
+# k8s/04-pvc-postgres.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: tp-revision
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: manual        # DOIT correspondre au PV
+  resources:
+    requests:
+      storage: 2Gi                # DOIT être <= capacité du PV

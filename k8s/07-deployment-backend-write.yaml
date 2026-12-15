@@ -1,0 +1,47 @@
+# k8s/07-deployment-backend-write.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-write
+  namespace: tp-revision
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend-write
+  template:
+    metadata:
+      labels:
+        app: backend-write
+    spec:
+      containers:
+        - name: backend-write
+          image: islambali/backend-write:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: app-config              # config non sensible
+          env:
+            - name: DB_USER                   # secrets : clé par clé
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          readinessProbe:
+            httpGet: { path: /api/write/readyz, port: 8000 }   # dépend de la base
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/write/healthz, port: 8000 }  # ne dépend PAS de la base
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits:   { cpu: 300m, memory: 256Mi }

@@ -1,0 +1,8 @@
+# k8s/00-namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tp-revision
+  labels:
+    app.kubernetes.io/part-of: artik8s
+    environnement: tp

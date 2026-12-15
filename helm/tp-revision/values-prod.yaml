@@ -1,0 +1,33 @@
+image:
+  tag: "1.0.0"
+
+config:
+  appEnv: production
+
+postgres:
+  existingSecret: postgres-credentials   # secret géré hors de Helm (Vault, SOPS…)
+  persistence:
+    size: 50Gi
+    storageClass: ceph-rbd              # vrai stockage réseau, plus de hostPath
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits:   { cpu: 2, memory: 4Gi }
+
+frontend:
+  replicaCount: 3
+backendWrite:
+  replicaCount: 3
+backendRead:
+  autoscaling:
+    minReplicas: 3
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 70
+
+ingress:
+  host: artik8s.efi-academy.com
+  tls:
+    enabled: true
+    secretName: artik8s-tls
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "2m"
+    cert-manager.io/cluster-issuer: letsencrypt-prod

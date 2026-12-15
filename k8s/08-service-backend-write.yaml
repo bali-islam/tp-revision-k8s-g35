@@ -1,0 +1,14 @@
+# k8s/08-service-backend-write.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-write
+  namespace: tp-revision
+spec:
+  type: ClusterIP
+  selector:
+    app: backend-write
+  ports:
+    - name: http
+      port: 80              # port du Service
+      targetPort: 8000      # port du conteneur

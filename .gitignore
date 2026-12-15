@@ -1,0 +1,22 @@
+# Secrets et identifiants — ne doivent jamais être versionnés
+*.env
+.env
+.env.*
+*credentials*
+*-secret-real.yaml
+secrets/
+
+# Artefacts locaux
+*.tar
+*.tgz
+__pycache__/
+.venv/
+venv/
+*.pyc
+
+# Éditeurs / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+k8s/01-secret-postgres.yaml

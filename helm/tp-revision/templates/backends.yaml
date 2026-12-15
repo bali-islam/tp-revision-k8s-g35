@@ -1,0 +1,55 @@
+{{- $backends := dict "backend-write" .Values.backendWrite "backend-read" .Values.backendRead -}}
+{{- range $name, $cfg := $backends }}
+{{- $root := $ }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tp-revision.fullname" $root }}-{{ $name }}
+  labels:
+    {{- include "tp-revision.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  {{- if not (and (eq $name "backend-read") $root.Values.backendRead.autoscaling.enabled) }}
+  # replicas est OMIS quand le HPA gère ce Deployment :
+  # sinon Helm et le HPA se battent à chaque upgrade
+  replicas: {{ $cfg.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "tp-revision.selectorLabels" (dict "root" $root "component" $name) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tp-revision.selectorLabels" (dict "root" $root "component" $name) | nindent 8 }}
+      annotations:
+        # Redémarre les pods automatiquement quand la ConfigMap change
+        checksum/config: {{ include (print $root.Template.BasePath "/configmap.yaml") $root | sha256sum }}
+    spec:
+      containers:
+        - name: {{ $name }}
+          image: {{ include "tp-revision.image" (dict "root" $root "component" $name) }}
+          ports:
+            - containerPort: {{ $cfg.port }}
+          {{- include "tp-revision.backendEnv" (dict "root" $root) | nindent 10 }}
+          readinessProbe:
+            httpGet:
+              # « backend-read » -> « read » : le chemin est calculé
+              path: /api/{{ trimPrefix "backend-" $name }}/readyz
+              port: {{ $cfg.port }}
+          resources:
+            {{- toYaml $cfg.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tp-revision.fullname" $root }}-{{ $name }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "tp-revision.selectorLabels" (dict "root" $root "component" $name) | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: {{ $cfg.port }}
+---
+{{- end }}

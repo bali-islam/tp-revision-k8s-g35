@@ -1,0 +1,46 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: artik8s-helm
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: formation
+  source:
+    repoURL: https://github.com/bali-islam/tp-revision-k8s-g35.git
+    targetRevision: main
+    path: helm/tp-revision
+    helm:
+      releaseName: artik8s
+      valueFiles:
+        - values.yaml
+        - values-prod.yaml
+      parameters:
+        - name: image.tag
+          value: "1.0.0"
+        - name: ingress.host
+          value: artik8s-helm.efi.local
+        - name: postgres.persistence.storageClass
+          value: local-path
+        - name: postgres.persistence.size
+          value: 2Gi
+        - name: postgres.existingSecret
+          value: postgres-credentials
+        - name: ingress.tls.enabled
+          value: "false"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tp-revision-helm
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: artik8s-tp-revision-backend-read
+      jsonPointers:
+        - /spec/replicas
